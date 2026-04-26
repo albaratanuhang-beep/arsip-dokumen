@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiDoku – Arsip Dokumen</title>
+  <meta name="description" content="Aplikasi manajemen arsip dokumen digital berbasis browser dengan IndexedDB – modern, cepat, dan mudah digunakan." />
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ================================================
+     LOGIN OVERLAY
+     ================================================ -->
+<div id="loginOverlay" class="login-overlay">
+  <div class="login-card" id="loginCard">
+
+    <!-- Logo -->
+    <div class="login-logo">
+      <div class="login-logo-icon"><i class="fa-solid fa-folder-open"></i></div>
+      <h1>SiDoku</h1>
+      <p>Arsip Dokumen &mdash; Masuk untuk melanjutkan</p>
+    </div>
+
+    <!-- Error -->
+    <div class="login-error hidden" id="loginError">
+      <i class="fa-solid fa-circle-xmark"></i>
+      <span id="loginErrorMsg">Username atau password salah.</span>
+    </div>
+
+    <!-- Form -->
+    <div class="login-form-title"><i class="fa-solid fa-lock" style="color:#2563eb;"></i> Login Akun</div>
+
+    <form id="loginForm" novalidate autocomplete="off">
+      <!-- Username -->
+      <div class="login-input-group">
+        <label for="loginUsername">Username</label>
+        <div class="login-input-wrap">
+          <input type="text" id="loginUsername" placeholder="Masukkan username..." autocomplete="username" required />
+          <i class="fa-solid fa-user input-icon"></i>
+        </div>
+      </div>
+
+      <!-- Password -->
+      <div class="login-input-group">
+        <label for="loginPassword">Password</label>
+        <div class="login-input-wrap">
+          <input type="password" id="loginPassword" placeholder="Masukkan password..." autocomplete="current-password" required />
+          <i class="fa-solid fa-lock input-icon"></i>
+          <button type="button" class="btn-toggle-pw" id="btnTogglePw" title="Tampilkan/sembunyikan password" aria-label="Toggle password">
+            <i class="fa-solid fa-eye" id="iconTogglePw"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" class="btn-login" id="btnLoginSubmit">
+        <span class="login-spinner" id="loginSpinner"></span>
+        <span class="login-btn-text"><i class="fa-solid fa-right-to-bracket"></i> Masuk</span>
+      </button>
+    </form>
+
+    <!-- Hint -->
+    <div class="login-hint">
+      <i class="fa-solid fa-circle-info"></i>
+      Gunakan akun yang telah diberikan oleh administrator.
+    </div>
+  </div>
+</div>
+
+
+<div class="app-layout" id="app">
+
+  <!-- ============= SIDEBAR ============= -->
+  <aside class="sidebar" id="sidebar">
+    <!-- Logo -->
+    <div class="sidebar-logo">
+      <div class="logo-icon"><i class="fa-solid fa-folder-open"></i></div>
+      <div class="logo-text">
+        <h2>SiDoku</h2>
+        <span>Arsip Dokumen</span>
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="sidebar-nav" role="navigation" aria-label="Menu utama">
+      <div class="nav-section-title">Menu Utama</div>
+
+      <div class="nav-item active" data-page="dashboard" id="nav-dashboard" role="button" tabindex="0" aria-label="Dashboard">
+        <span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>
+        <span class="nav-text">Dashboard</span>
+      </div>
+
+      <div class="nav-item" data-page="dokumen" id="nav-dokumen" role="button" tabindex="0" aria-label="Dokumen">
+        <span class="nav-icon"><i class="fa-solid fa-file-lines"></i></span>
+        <span class="nav-text">Dokumen</span>
+        <span class="nav-badge" id="badge-total">0</span>
+      </div>
+
+      <div class="nav-section-title">Tools</div>
+
+      <div class="nav-item" data-page="import-export" id="nav-import-export" role="button" tabindex="0" aria-label="Import Export">
+        <span class="nav-icon"><i class="fa-solid fa-arrows-left-right"></i></span>
+        <span class="nav-text">Import / Export</span>
+      </div>
+    </nav>
+
+    <!-- Collapse toggle -->
+    <div class="sidebar-toggle">
+      <button class="btn-toggle-sidebar" id="btnToggleSidebar" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar">
+        <i class="fa-solid fa-chevron-left" id="iconToggle"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============= MAIN ============= -->
+  <div class="main-wrapper" id="mainWrapper">
+
+    <!-- HEADER -->
+    <header class="header" role="banner">
+      <div class="header-left">
+        <!-- Mobile hamburger -->
+        <button class="btn btn-secondary btn-icon" id="btnMobileMenu" style="display:none;" aria-label="Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+
+        <div class="header-title" id="headerTitle">
+          <h1>Dashboard</h1>
+          <p>Selamat datang di SiDoku</p>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="header-search" id="headerSearchWrap" style="display:none;">
+        <i class="fa-solid fa-search search-icon" id="searchIconMain"></i>
+        <input type="search" id="headerSearch" placeholder="Cari dokumen… (Ctrl+K)" autocomplete="off" aria-label="Cari dokumen" />
+        <button class="search-clear" id="clearSearch" aria-label="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
+
+        <!-- Search dropdown (recent history) -->
+        <div class="search-dropdown" id="searchDropdown" role="listbox" aria-label="Pencarian terakhir">
+          <div class="search-dropdown-header">
+            <span><i class="fa-solid fa-clock-rotate-left"></i> Pencarian Terakhir</span>
+            <button class="search-clear-history" id="btnClearHistory" type="button" aria-label="Hapus semua riwayat">
+              <i class="fa-solid fa-trash-can"></i> Hapus
+            </button>
+          </div>
+          <div id="searchHistoryList"></div>
+          <div class="search-dropdown-empty hidden" id="searchHistoryEmpty">
+            <i class="fa-solid fa-magnifying-glass"></i> Belum ada riwayat pencarian
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Dark mode toggle -->
+        <button class="btn-dark-mode" id="btnDarkMode" title="Toggle dark mode (Alt+D)" aria-label="Toggle dark mode">
+          <i class="fa-solid fa-moon" id="iconDark"></i>
+        </button>
+        <!-- Add document -->
+        <button class="btn btn-primary" id="btnAddDoc" style="display:none;" aria-label="Tambah dokumen baru">
+          <i class="fa-solid fa-plus"></i>
+          <span>Tambah</span>
+        </button>
+        <!-- User badge + Settings + Logout -->
+        <div class="header-user" id="headerUser">
+          <div class="header-user-avatar" id="headerUserAvatar">A</div>
+          <div class="header-user-info">
+            <span class="header-user-name" id="headerUserName">Admin</span>
+            <span class="header-user-role" id="headerUserRole">Administrator</span>
+          </div>
+          <button class="btn-logout" id="btnSettings" title="Ganti Username & Password" aria-label="Pengaturan akun" style="color:var(--text-3);">
+            <i class="fa-solid fa-gear"></i>
+          </button>
+          <button class="btn-logout" id="btnLogout" title="Logout" aria-label="Logout">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============= PAGE: DASHBOARD ============= -->
+    <main class="page-content active" id="page-dashboard" role="main">
+
+      <!-- Stats Cards -->
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fa-solid fa-folder-open"></i></div>
+          <div class="stat-info">
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-label">Total Dokumen</div>
+            <div class="stat-change up" id="statRecentChange"><i class="fa-solid fa-arrow-up"></i> 0 dokumen</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fa-solid fa-layer-group"></i></div>
+          <div class="stat-info">
+            <div class="stat-value" id="statKategori">0</div>
+            <div class="stat-label">Kategori Aktif</div>
+            <div class="stat-change up"><i class="fa-solid fa-tag"></i> Kategori</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon yellow"><i class="fa-solid fa-calendar-check"></i></div>
+          <div class="stat-info">
+            <div class="stat-value" id="statBulanIni">0</div>
+            <div class="stat-label">Bulan Ini</div>
+            <div class="stat-change up"><i class="fa-solid fa-chart-line"></i> Dokumen</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon purple"><i class="fa-solid fa-paperclip"></i></div>
+          <div class="stat-info">
+            <div class="stat-value" id="statDenganFile">0</div>
+            <div class="stat-label">Ada Lampiran</div>
+            <div class="stat-change up"><i class="fa-solid fa-file"></i> File</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashboard Grid -->
+      <div class="dashboard-grid">
+        <!-- Kategori -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-chart-pie"></i> Distribusi Kategori</div>
+          </div>
+          <div class="card-body">
+            <div class="category-list" id="categoryList">
+              <div class="empty-state" style="padding:24px;">
+                <div class="empty-ilustration" style="width:60px;height:60px;font-size:28px;"><i class="fa-solid fa-chart-pie"></i></div>
+                <p>Belum ada data kategori</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dokumen Terbaru -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Dokumen Terbaru</div>
+            <button class="btn btn-secondary btn-sm" id="btnLihatSemua">Lihat Semua</button>
+          </div>
+          <div class="card-body" id="recentDocList" style="max-height:320px;overflow-y:auto;">
+            <div class="empty-state" style="padding:24px;">
+              <div class="empty-ilustration" style="width:60px;height:60px;font-size:28px;"><i class="fa-solid fa-folder-open"></i></div>
+              <p>Belum ada dokumen</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Storage Monitor Card -->
+      <div class="card" id="storageCard">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-database"></i> Kapasitas Penyimpanan</div>
+          <button class="btn btn-secondary btn-sm" id="btnRefreshStorage" title="Refresh info penyimpanan">
+            <i class="fa-solid fa-rotate"></i> Refresh
+          </button>
+        </div>
+        <div class="card-body">
+          <div id="storageInfo">
+            <div style="display:flex;align-items:center;justify-content:center;padding:16px;color:var(--text-3);">
+              <i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i> Memuat info penyimpanan…
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main><!-- /page-dashboard -->
+
+    <!-- ============= PAGE: DOKUMEN ============= -->
+    <main class="page-content" id="page-dokumen" role="main">
+
+      <!-- Toolbar -->
+      <div class="section-header">
+        <div class="section-title">
+          <i class="fa-solid fa-file-lines"></i> Daftar Dokumen
+          <span id="docListInfo" style="font-size:13px;font-weight:400;color:var(--text-3);margin-left:10px;"></span>
+        </div>
+        <div class="toolbar">
+          <!-- Sort -->
+          <select class="filter-select" id="sortSelect" aria-label="Urutkan dokumen">
+            <option value="terbaru">Terbaru</option>
+            <option value="terlama">Terlama</option>
+            <option value="judul-az">Judul A–Z</option>
+            <option value="judul-za">Judul Z–A</option>
+          </select>
+          <!-- View toggle -->
+          <div class="view-toggle" role="group" aria-label="Pilih tampilan">
+            <button class="view-btn active" id="btnGridView" title="Grid View" aria-label="Grid View"><i class="fa-solid fa-grip"></i></button>
+            <button class="view-btn" id="btnTableView" title="Table View" aria-label="Table View"><i class="fa-solid fa-table-list"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bulk Action Toolbar -->
+      <div class="bulk-toolbar" id="bulkToolbar">
+        <div class="bulk-info">
+          <i class="fa-solid fa-square-check"></i>
+          <span><b id="bulkCount">0</b> dokumen dipilih</span>
+        </div>
+        <div class="bulk-actions">
+          <button class="btn btn-secondary btn-sm" id="btnSelectAll" title="Pilih semua di halaman ini">
+            <i class="fa-solid fa-check-double"></i> Pilih Semua
+          </button>
+          <button class="btn btn-primary btn-sm" id="btnBulkDownload" title="Download lampiran dokumen terpilih">
+            <i class="fa-solid fa-download"></i> Download File
+          </button>
+          <button class="btn btn-info btn-sm" id="btnBulkExport" title="Export dokumen terpilih">
+            <i class="fa-solid fa-file-export"></i> Export
+          </button>
+          <button class="btn btn-danger btn-sm" id="btnBulkDelete" title="Hapus dokumen terpilih">
+            <i class="fa-solid fa-trash"></i> Hapus
+          </button>
+          <button class="btn btn-secondary btn-sm" id="btnClearSelection">
+            <i class="fa-solid fa-xmark"></i> Batal
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter chips -->
+      <div class="filter-bar" id="filterBar">
+        <button class="filter-chip active" data-cat="semua">Semua</button>
+      </div>
+
+      <!-- Grid view -->
+      <div class="docs-grid" id="docsGrid"></div>
+      <div class="pagination" id="gridPagination"></div>
+
+      <!-- Table view (hidden by default) -->
+      <div class="table-container hidden" id="docsTable">
+        <table class="data-table" aria-label="Tabel dokumen">
+          <thead>
+            <tr>
+              <th style="width:40px;">
+                <label class="table-checkbox" title="Pilih semua">
+                  <input type="checkbox" id="checkAllTable" />
+                  <span class="checkmark"><i class="fa-solid fa-check"></i></span>
+                </label>
+              </th>
+              <th>#</th>
+              <th class="sortable" data-col="judul">Judul <span class="sort-icon"></span></th>
+              <th>Kategori</th>
+              <th class="sortable" data-col="tanggal">Tanggal <span class="sort-icon"></span></th>
+              <th>File</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+        <div class="pagination" id="tablePagination"></div>
+      </div>
+
+    </main><!-- /page-dokumen -->
+
+    <!-- ============= PAGE: IMPORT / EXPORT ============= -->
+    <main class="page-content" id="page-import-export" role="main">
+
+      <div class="section-header">
+        <div class="section-title"><i class="fa-solid fa-arrows-left-right"></i> Import &amp; Export Data</div>
+      </div>
+
+      <div class="import-export-grid">
+        <!-- Export -->
+        <div class="ie-card">
+          <div class="ie-icon export"><i class="fa-solid fa-file-export"></i></div>
+          <div>
+            <h3>Export Data</h3>
+            <p>Unduh semua data dokumen arsip sebagai file <strong>JSON</strong>. File dapat digunakan sebagai backup atau dipindahkan ke perangkat lain.</p>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--text-3);margin-bottom:10px;">
+              <i class="fa-solid fa-circle-info"></i>
+              File termasuk semua metadata dan lampiran (dalam format Base64).
+            </div>
+            <button class="btn btn-primary w-full" id="btnExport">
+              <span class="btn-spinner" id="spinExport"></span>
+              <i class="fa-solid fa-download"></i>
+              Export ke JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- Import -->
+        <div class="ie-card">
+          <div class="ie-icon import"><i class="fa-solid fa-file-import"></i></div>
+          <div>
+            <h3>Import Data</h3>
+            <p>Muat data arsip dari file <strong>JSON</strong> yang telah di-export sebelumnya. Data yang ada akan tetap, dokumen baru ditambahkan.</p>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--text-3);margin-bottom:10px;">
+              <i class="fa-solid fa-triangle-exclamation" style="color:var(--warning)"></i>
+              Pastikan file valid dari aplikasi ini.
+            </div>
+            <input type="file" class="file-input-hidden" id="importInput" accept=".json" aria-label="Pilih file JSON untuk import" />
+            <button class="btn btn-success w-full" id="btnImport">
+              <span class="btn-spinner" id="spinImport"></span>
+              <i class="fa-solid fa-upload"></i>
+              Pilih File JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Import preview -->
+      <div class="card hidden" id="importPreviewCard">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-list-check"></i> Preview Import</div>
+          <div class="flex gap-2">
+            <button class="btn btn-danger btn-sm" id="btnCancelImport">Batal</button>
+            <button class="btn btn-success btn-sm" id="btnConfirmImport">
+              <span class="btn-spinner" id="spinConfirmImport"></span>
+              <i class="fa-solid fa-check"></i> Konfirmasi Import
+            </button>
+          </div>
+        </div>
+        <div class="card-body" id="importPreviewBody"></div>
+      </div>
+
+    </main><!-- /page-import-export -->
+
+  </div><!-- /main-wrapper -->
+</div><!-- /app-layout -->
+
+<!-- ============================================================
+     MODAL: TAMBAH / EDIT DOKUMEN
+     ============================================================ -->
+<div class="modal-overlay" id="modalForm" role="dialog" aria-modal="true" aria-labelledby="modalFormTitle">
+  <div class="modal" id="modalFormInner">
+    <div class="modal-header">
+      <div class="modal-title" id="modalFormTitle">
+        <i class="fa-solid fa-file-plus"></i>
+        <span id="modalFormTitleText">Tambah Dokumen</span>
+      </div>
+      <button class="modal-close" id="closeModalForm" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <form id="docForm" novalidate>
+        <input type="hidden" id="docId" />
+        <div class="form-grid">
+          <!-- Judul -->
+          <div class="form-group full">
+            <label class="form-label" for="docJudul">
+              <i class="fa-solid fa-heading"></i> Judul Dokumen
+            </label>
+            <input type="text" class="form-control" id="docJudul" placeholder="Masukkan judul dokumen..." required maxlength="200" autocomplete="off" />
+          </div>
+
+          <!-- Kategori -->
+          <div class="form-group">
+            <label class="form-label" for="docKategori">
+              <i class="fa-solid fa-tag"></i> Kategori
+            </label>
+            <input type="text" class="form-control" id="docKategori" list="kategoriList" placeholder="Pilih atau ketik kategori baru..." required autocomplete="off" />
+            <datalist id="kategoriList">
+              <option value="Surat"></option>
+              <option value="Laporan"></option>
+              <option value="SK/Keputusan"></option>
+              <option value="Kontrak"></option>
+              <option value="Keuangan"></option>
+              <option value="Administrasi"></option>
+              <option value="Proposal"></option>
+              <option value="Notulen"></option>
+              <option value="Lainnya"></option>
+            </datalist>
+          </div>
+
+          <!-- Tanggal -->
+          <div class="form-group">
+            <label class="form-label" for="docTanggal">
+              <i class="fa-solid fa-calendar"></i> Tanggal
+            </label>
+            <input type="date" class="form-control" id="docTanggal" required />
+          </div>
+
+          <!-- Deskripsi -->
+          <div class="form-group full">
+            <label class="form-label" for="docDeskripsi">
+              <i class="fa-solid fa-align-left"></i> Deskripsi
+            </label>
+            <textarea class="form-control" id="docDeskripsi" placeholder="Keterangan atau isi ringkas dokumen..." rows="3"></textarea>
+          </div>
+
+          <!-- File Upload -->
+          <div class="form-group full">
+            <label class="form-label">
+              <i class="fa-solid fa-paperclip"></i> Lampiran File
+            </label>
+            <div class="upload-area" id="uploadArea" role="button" tabindex="0" aria-label="Upload file">
+              <input type="file" id="docFile" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.ppt,.pptx" aria-label="Pilih file" />
+              <div class="upload-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+              <div class="upload-text">Drag &amp; drop file di sini, atau klik untuk memilih</div>
+              <div class="upload-hint">Mendukung: Gambar, PDF, Word, Excel, PPT, TXT (maks. 2 MB)</div>
+            </div>
+            <!-- File Preview -->
+            <div class="file-preview-wrap" id="filePreviewWrap">
+              <div class="file-preview-box" id="filePreviewBox"></div>
+              <div class="file-info-row">
+                <span class="file-info-name" id="fileInfoName"></span>
+                <span class="file-info-size" id="fileInfoSize"></span>
+                <button type="button" class="btn-remove-file" id="btnRemoveFile" aria-label="Hapus file">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="cancelModalForm">Batal</button>
+      <button type="button" class="btn btn-primary" id="btnSaveDoc">
+        <span class="btn-spinner" id="spinSave"></span>
+        <i class="fa-solid fa-floppy-disk"></i>
+        <span id="saveBtnText">Simpan</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: DETAIL DOKUMEN
+     ============================================================ -->
+<div class="modal-overlay" id="modalDetail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+  <div class="modal" id="modalDetailInner">
+    <div class="modal-header">
+      <div class="modal-title" id="detailTitle">
+        <i class="fa-solid fa-eye"></i>
+        Detail Dokumen
+      </div>
+      <button class="modal-close" id="closeModalDetail" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <!-- Detail info -->
+      <div class="detail-grid" id="detailGrid" style="margin-bottom:16px;"></div>
+      <!-- Deskripsi -->
+      <div class="form-group" id="detailDescWrap" style="margin-bottom:16px;">
+        <div class="form-label"><i class="fa-solid fa-align-left"></i> Deskripsi</div>
+        <div class="detail-desc-box" id="detailDesc">–</div>
+      </div>
+      <!-- File Preview -->
+      <div class="form-label" style="margin-bottom:8px;"><i class="fa-solid fa-paperclip"></i> Lampiran</div>
+      <div id="detailFileWrap"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="btnDetailEdit"><i class="fa-solid fa-pen"></i> Edit</button>
+      <button class="btn btn-primary" id="closeModalDetailBtn">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: KONFIRMASI HAPUS
+     ============================================================ -->
+<div class="modal-overlay" id="modalDelete" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal modal-sm">
+    <div class="modal-body" style="padding:30px 24px;text-align:center;">
+      <div class="confirm-icon danger"><i class="fa-solid fa-trash-can"></i></div>
+      <h3 id="deleteTitle" style="font-size:17px;font-weight:700;margin-bottom:8px;">Hapus Dokumen?</h3>
+      <p style="font-size:13.5px;color:var(--text-2);line-height:1.5;">Dokumen <strong id="deleteDocTitle"></strong> akan dihapus permanen dan tidak dapat dikembalikan.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="cancelDelete">Batal</button>
+      <button class="btn btn-danger" id="confirmDelete">
+        <span class="btn-spinner" id="spinDelete"></span>
+        <i class="fa-solid fa-trash"></i> Hapus
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     TOAST CONTAINER
+     ============================================================ -->
+<div class="toast-container" id="toastContainer" role="region" aria-live="polite" aria-label="Notifikasi"></div>
+
+<!-- ============================================================
+     LOADING OVERLAY
+     ============================================================ -->
+<div class="loading-overlay" id="loadingOverlay" aria-label="Memuat..." role="status">
+  <div class="spinner-wrap">
+    <div class="spinner"></div>
+    <div class="spinner-label" id="loadingLabel">Memuat data…</div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: GANTI KREDENSIAL
+     ============================================================ -->
+<div class="modal-overlay" id="modalCredentials" role="dialog" aria-modal="true" aria-labelledby="credTitle">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <div class="modal-title" id="credTitle">
+        <i class="fa-solid fa-key"></i> Ganti Username &amp; Password
+      </div>
+      <button class="modal-close" id="closeModalCredentials" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Info akun aktif -->
+      <div style="background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:18px;display:flex;align-items:center;gap:10px;">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#6366f1);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0;" id="credAvatarInfo">A</div>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--text);" id="credNameInfo">-</div>
+          <div style="font-size:11.5px;color:var(--text-3);" id="credUsernameInfo">-</div>
+        </div>
+      </div>
+
+      <!-- Error -->
+      <div class="login-error hidden" id="credError" style="margin-bottom:14px;">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <span id="credErrorMsg">Terjadi kesalahan.</span>
+      </div>
+
+      <form id="credentialsForm" novalidate>
+        <!-- Nama tampil baru -->
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="credNewName">
+            <i class="fa-solid fa-id-card"></i> Nama Tampil
+          </label>
+          <input type="text" class="form-control" id="credNewName" placeholder="Masukkan nama tampilan..." autocomplete="off" />
+        </div>
+
+        <!-- Username baru -->
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="credNewUsername">
+            <i class="fa-solid fa-user"></i> Username
+          </label>
+          <input type="text" class="form-control" id="credNewUsername" placeholder="Masukkan username baru..." autocomplete="off" />
+        </div>
+
+        <!-- Password saat ini -->
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="credCurrentPassword">
+            <i class="fa-solid fa-lock"></i> Password Saat Ini
+            <span style="font-size:11px;color:var(--text-3);font-weight:400;"> (untuk verifikasi)</span>
+          </label>
+          <input type="password" class="form-control" id="credCurrentPassword" placeholder="Masukkan password saat ini..." autocomplete="current-password" />
+        </div>
+
+        <!-- Password baru -->
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="credNewPassword">
+            <i class="fa-solid fa-key"></i> Password Baru
+          </label>
+          <input type="password" class="form-control" id="credNewPassword" placeholder="Kosongkan jika tidak diganti..." autocomplete="new-password" />
+        </div>
+
+        <!-- Konfirmasi password baru -->
+        <div class="form-group">
+          <label class="form-label" for="credConfirmPassword">
+            <i class="fa-solid fa-check-double"></i> Konfirmasi Password Baru
+          </label>
+          <input type="password" class="form-control" id="credConfirmPassword" placeholder="Ulangi password baru..." autocomplete="new-password" />
+        </div>
+      </form>
+
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:14px;padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <i class="fa-solid fa-circle-info" style="color:var(--primary);"></i>
+        Kosongkan Password Baru jika hanya ingin mengganti username saja.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="cancelCredentials">Batal</button>
+      <button type="button" class="btn btn-primary" id="btnSaveCredentials">
+        <span class="btn-spinner" id="spinCredentials"></span>
+        <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     APP SCRIPT
+     ============================================================ -->
+<script src="app.js"></script>
+
+
+</body>
+</html>
